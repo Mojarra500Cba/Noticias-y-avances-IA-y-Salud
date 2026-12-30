@@ -1,0 +1,39 @@
+{
+  "name": "04_kill_switch_telegram",
+  "active": false,
+  "nodes": [
+    {
+      "id": "tg-webhook",
+      "name": "Telegram Webhook (/kill /status /resume)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "path": "telegram-kill-switch",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "http-tg-handler",
+      "name": "POST validator-api /v1/telegram/webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/telegram/webhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Webhook (/kill /status /resume)": {
+      "main": [[{ "node": "POST validator-api /v1/telegram/webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 2, "credentials_included": false }
+}

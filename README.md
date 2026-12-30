@@ -2,8 +2,8 @@
 
 Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual y distribuir noticias de IA, medicina, IA aplicada a la salud e investigación biomédica.
 
-> **Estado actual:** **Fase 0 confirmada en commit local (`f368f41`)** y **Fase 1 implementada y verificada en local** (conectores API/RSS *compliant* para las 19 fuentes configuradas, watch `ETag`/sitemap para Anthropic y GitHub Releases para Meta AI, verificadores deterministas HTTP/SSRF + Crossref + OpenAlex + PubMed con detección de retracciones, migración `003_ingestion_state.sql`, 3 workflows n8n exportados sin credenciales y política de **voz humana propia del propietario** sin TTS).
-> No se ha ejecutado `git push` (pendiente confirmar visibilidad pública/privada), no se han creado recursos cloud de pago, no se han conectado cuentas sociales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)**.
+> **Estado actual:** **Fases 0 y 1 publicadas en GitHub (`main`)** y **Fase 2 completada y verificada en local** (Panel Editorial accesible con 3 estados, vista *claim vs. fuente primaria*, índices desacoplados, políticas independientes Tech/Med, Kill Switch con confirmación `<dialog>` + webhook Telegram, subida de **voz humana propia**, URLs RSS oficiales de EMA y OMS añadidas en `config/sources.yaml`, checklists de App Review 2026 y workflows n8n `04`/`05`).
+> No se han creado recursos cloud de pago, no se han conectado cuentas sociales reales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)**.
 
 ## Estructura del repositorio
 

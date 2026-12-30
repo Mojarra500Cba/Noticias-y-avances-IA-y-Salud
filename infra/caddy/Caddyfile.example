@@ -16,8 +16,13 @@
     }
 }
 
-# El panel editorial se añadirá en Fase 2 (profile: panel)
-# {$PANEL_HOST} {
-#     encode gzip
-#     reverse_proxy editorial-panel:3000
-# }
+{$PANEL_HOST} {
+    encode gzip
+    reverse_proxy editorial-panel:8080
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+    }
+}

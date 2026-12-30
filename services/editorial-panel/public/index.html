@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>AI &amp; Medical Newsroom — Panel Editorial</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./favicon.svg" alt="" width="28" height="28">
+        <div>
+          <p class="eyebrow">AI &amp; Medical Newsroom 24/7</p>
+          <h1>Panel Editorial de Control</h1>
+        </div>
+      </div>
+
+      <div class="governance-bar" aria-label="Controles de publicación automática">
+        <span id="kill-status-pill" class="pill pill-danger" role="status" aria-live="polite">
+          KILL SWITCH ACTIVO
+        </span>
+        <button type="button" id="btn-kill-toggle" class="btn btn-danger">
+          Gestionar Kill Switch
+        </button>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="policy-strip" aria-labelledby="policy-heading">
+        <h2 id="policy-heading" class="visually-hidden">Políticas independientes por vertical</h2>
+
+        <label class="policy-toggle" for="toggle-tech">
+          <input type="checkbox" id="toggle-tech" name="tech_auto_publish_enabled">
+          <span>
+            <strong>Auto-publicar Tecnología / IA</strong>
+            <small>Solo riesgo LOW y fiabilidad &ge; 75</small>
+          </span>
+        </label>
+
+        <label class="policy-toggle" for="toggle-med">
+          <input type="checkbox" id="toggle-med" name="medical_auto_publish_enabled">
+          <span>
+            <strong>Auto-publicar Medicina / Salud</strong>
+            <small>Riesgo MEDIUM/HIGH siempre exige revisión humana</small>
+          </span>
+        </label>
+
+        <div class="voice-chip">
+          <strong>Voz activa:</strong> Grabación humana propia (TTS desactivado)
+        </div>
+      </section>
+
+      <div class="toolbar">
+        <div class="tablist scroller" role="tablist" aria-label="Filtrar por estado editorial">
+          <button type="button" role="tab" id="tab-all" aria-selected="true" data-state="">
+            Todos
+          </button>
+          <button type="button" role="tab" id="tab-draft" aria-selected="false" data-state="draft_generated">
+            Borrador generado
+          </button>
+          <button type="button" role="tab" id="tab-review" aria-selected="false" data-state="pending_human_review">
+            Pendiente de revisión
+          </button>
+          <button type="button" role="tab" id="tab-approved" aria-selected="false" data-state="approved_for_publish">
+            Aprobado
+          </button>
+          <button type="button" role="tab" id="tab-blocked" aria-selected="false" data-state="discarded">
+            Bloqueados
+          </button>
+        </div>
+
+        <search>
+          <form id="search-form" class="search-form">
+            <label for="search-input" class="visually-hidden">Buscar noticia por título o fuente</label>
+            <input type="search" id="search-input" name="q" placeholder="Buscar titular, DOI, PMID..." autocomplete="off" spellcheck="false">
+            <select id="domain-filter" name="domain" aria-label="Filtrar por temática">
+              <option value="">Todas las temáticas</option>
+              <option value="ai_tech">IA y Tecnología</option>
+              <option value="medicine_health">Medicina y Salud</option>
+              <option value="ai_medicine">IA aplicada a Medicina</option>
+              <option value="biomedical_research">Investigación Biomédica</option>
+            </select>
+          </form>
+        </search>
+      </div>
+
+      <p id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></p>
+
+      <section class="workspace" aria-label="Cola editorial y ficha de verificación">
+        <aside class="story-list-pane" aria-label="Lista de noticias">
+          <div class="pane-head">
+            <h2>Cola editorial</h2>
+            <span id="story-count" class="count-badge">0</span>
+          </div>
+          <ul id="story-list" class="story-list"></ul>
+        </aside>
+
+        <article id="story-detail" class="story-detail-pane" aria-live="polite">
+          <p class="empty-state">Selecciona una noticia de la cola para revisar sus evidencias, métricas desacopladas y guion de voz humana.</p>
+        </article>
+      </section>
+
+      <details class="audit-drawer" id="audit-drawer">
+        <summary>Registro de auditoría inmutable (últimos eventos)</summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Acción</th>
+                <th scope="col">Entidad</th>
+                <th scope="col">Detalle</th>
+                <th scope="col">Fecha (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+
+    <dialog id="kill-dialog" aria-labelledby="kill-dialog-title">
+      <h1 id="kill-dialog-title">Confirmar cambio del Kill Switch</h1>
+      <p id="kill-dialog-copy"></p>
+      <form method="dialog" class="dialog-form">
+        <div class="field">
+          <label for="kill-actor">Editor responsable</label>
+          <input type="text" id="kill-actor" name="actor" value="owner_editor" required minlength="2">
+        </div>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancelar</button>
+          <button type="submit" id="kill-confirm-btn" value="confirm" class="btn btn-danger">Confirmar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,57 @@
+{
+  "name": "05_human_review_notifier",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cron-review-queue",
+      "name": "Cada 15 min revisar cola humana",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 15 }]
+        }
+      }
+    },
+    {
+      "id": "http-get-pending",
+      "name": "GET pending_human_review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "http://validator-api:8000/v1/stories?state=pending_human_review"
+      }
+    },
+    {
+      "id": "if-pending-exists",
+      "name": "Hay piezas pendientes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [740, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.count }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada 15 min revisar cola humana": {
+      "main": [[{ "node": "GET pending_human_review", "type": "main", "index": 0 }]]
+    },
+    "GET pending_human_review": {
+      "main": [[{ "node": "Hay piezas pendientes?", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 2, "credentials_included": false }
+}

@@ -131,8 +131,23 @@ services:
       NCBI_TOOL_NAME: ${NCBI_TOOL_NAME:-ai-medical-newsroom}
       NCBI_CONTACT_EMAIL: ${NCBI_CONTACT_EMAIL:-editorial@example.com}
       OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+      SERVE_PANEL_STATIC: "false"
+      VOICEOVER_UPLOAD_DIR: /data/voiceovers
+      TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
     volumes:
       - ./config:/app/config:ro
+      - voiceover_data:/data/voiceovers
+    networks:
+      - internal
+
+  editorial-panel:
+    build:
+      context: ./services/editorial-panel
+    container_name: newsroom-editorial-panel
+    restart: unless-stopped
+    depends_on:
+      - validator-api
     networks:
       - internal
 
@@ -170,6 +185,7 @@ volumes:
   redis_data:
   n8n_data:
   uptime_kuma_data:
+  voiceover_data:
   caddy_data:
   caddy_config:
 

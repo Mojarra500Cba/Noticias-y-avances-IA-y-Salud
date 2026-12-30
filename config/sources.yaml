@@ -146,6 +146,10 @@ sources:
     domain: medicine_health
     tier: regulatory_high_risk
     method: rss
+    feeds:
+      - "https://www.ema.europa.eu/en/news.xml"
+      - "https://www.ema.europa.eu/en/new-human-medicine-new.xml"
+      - "https://www.ema.europa.eu/en/human-medicine-new.xml"
     reference_page: "https://www.ema.europa.eu/en/news-events/rss-feeds"
     ctis_reference: "https://euclinicaltrials.eu"
     poll_interval_minutes: 90
@@ -167,6 +171,8 @@ sources:
     domain: medicine_health
     tier: regulatory_high_risk
     method: rss
+    feeds:
+      - "https://www.who.int/rss-feeds/news-english.xml"
     reference_page: "https://www.who.int/rss-feeds"
     poll_interval_minutes: 90
     force_risk_level: HIGH
