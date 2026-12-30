@@ -2,7 +2,7 @@
 
 Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual y distribuir noticias de IA, medicina, IA aplicada a la salud e investigación biomédica.
 
-> **Estado actual:** **Fases 0 y 1 publicadas en GitHub (`main`)** y **Fase 2 completada y verificada en local** (Panel Editorial accesible con 3 estados, vista *claim vs. fuente primaria*, índices desacoplados, políticas independientes Tech/Med, Kill Switch con confirmación `<dialog>` + webhook Telegram, subida de **voz humana propia**, URLs RSS oficiales de EMA y OMS añadidas en `config/sources.yaml`, checklists de App Review 2026 y workflows n8n `04`/`05`).
+> **Estado actual:** **Fases 0, 1 y 2 en GitHub (`main`)** y **Fase 3 completada y verificada en local** (motor de producción multiplataforma `POST /v1/content/bundle` para las 6 redes con grounding automático, servicio `media-worker` con normalización `-14 LUFS` para **voz humana propia**, subtítulos `.srt`/`.vtt`, carruseles SVG 1080×1350 con cintillos automáticos `PREPRINT`/`ESTUDIO PRECLÍNICO`, blueprint Remotion `NewsroomShort.tsx`, workflow n8n `06` y CI ampliado).
 > No se han creado recursos cloud de pago, no se han conectado cuentas sociales reales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)**.
 
 ## Estructura del repositorio

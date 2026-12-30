@@ -20,10 +20,29 @@ jobs:
       - run: ruff check app tests
       - run: pytest -v
 
-  compose-and-scripts:
+  media-worker-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/media-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ".[dev]"
+      - run: ruff check app tests
+      - run: pytest -v
+
+  panel-and-infra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f docker-compose.yml config -q
-      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check services/editorial-panel/public/app.js
+      - run: docker compose -f docker-compose.yml --profile media config -q
+      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile media config -q
       - run: bash -n infra/scripts/backup_pg.sh infra/scripts/restore_pg.sh infra/scripts/kill_switch.sh
+      - run: jq empty n8n/workflows/*.json

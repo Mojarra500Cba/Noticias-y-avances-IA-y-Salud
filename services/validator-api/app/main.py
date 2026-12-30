@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
+from app.content_engine import ContentBundleRequest, ContentBundleResponse, build_content_bundle
 from app.editorial_store import (
     CreateStoryFromDossierRequest,
     EditorialPolicyError,
@@ -279,6 +280,13 @@ def grounding_check(
     req: GroundingCheckRequest, _: None = Depends(require_internal_token)
 ) -> GroundingCheckResponse:
     return run_grounding_check(req)
+
+
+@app.post("/v1/content/bundle", response_model=ContentBundleResponse)
+def content_bundle(
+    req: ContentBundleRequest, _: None = Depends(require_internal_token)
+) -> ContentBundleResponse:
+    return build_content_bundle(req)
 
 
 @app.post("/v1/voice/estimate", response_model=VoiceEstimateResponse)

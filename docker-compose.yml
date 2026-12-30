@@ -151,6 +151,23 @@ services:
     networks:
       - internal
 
+  media-worker:
+    build:
+      context: ./services/media-worker
+    container_name: newsroom-media-worker
+    restart: unless-stopped
+    profiles: ["media"]
+    volumes:
+      - voiceover_data:/data/voiceovers:ro
+      - media_output_data:/data/media-output
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    networks:
+      - internal
+
   uptime-kuma:
     image: louislam/uptime-kuma:1
     container_name: newsroom-uptime-kuma
@@ -186,6 +203,7 @@ volumes:
   n8n_data:
   uptime_kuma_data:
   voiceover_data:
+  media_output_data:
   caddy_data:
   caddy_config:
 

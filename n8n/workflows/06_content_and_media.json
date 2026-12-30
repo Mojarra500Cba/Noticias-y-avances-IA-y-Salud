@@ -1,0 +1,74 @@
+{
+  "name": "06_content_and_media",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook-bundle",
+      "name": "Webhook dossier aprobado",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "parameters": {
+        "path": "build-content-and-media",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "http-content-bundle",
+      "name": "POST validator-api /v1/content/bundle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/content/bundle",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      }
+    },
+    {
+      "id": "if-not-blocked",
+      "name": "Rigor aprobado y grounding OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 300],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            { "value1": "={{ $json.blocked }}", "value2": false },
+            { "value1": "={{ $json.all_grounding_passed }}", "value2": true }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-media-storyboard",
+      "name": "POST media-worker /v1/storyboard/build",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [990, 260],
+      "parameters": {
+        "method": "POST",
+        "url": "http://media-worker:8010/v1/storyboard/build",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ story_id: $json.story_id, platform: 'instagram', format: 'carousel_4_5', title: $json.pieces[2]?.text_body?.split('\\n')[0] || 'Pieza verificada', script_text: $json.pieces[1]?.text_body || '', duration_seconds: $json.pieces[1]?.estimated_voice_seconds || 35, cintillos: $json.required_cintillos || [], slides: $json.pieces[2]?.carousel_slides || [], uses_ai_visuals: false }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook dossier aprobado": {
+      "main": [[{ "node": "POST validator-api /v1/content/bundle", "type": "main", "index": 0 }]]
+    },
+    "POST validator-api /v1/content/bundle": {
+      "main": [[{ "node": "Rigor aprobado y grounding OK?", "type": "main", "index": 0 }]]
+    },
+    "Rigor aprobado y grounding OK?": {
+      "main": [[{ "node": "POST media-worker /v1/storyboard/build", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 3, "credentials_included": false }
+}
