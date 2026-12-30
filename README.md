@@ -2,8 +2,8 @@
 
 Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual y distribuir noticias de IA, medicina, IA aplicada a la salud e investigación biomédica.
 
-> **Estado actual:** **Fase 0 completada en local** (cimientos del monorepo, esquema PostgreSQL 16 + `pgvector`, scripts de backup/restauración/kill switch, catálogo de fuentes API/RSS, prompts v1.0, Docker Compose Queue Mode, CI y núcleo determinista `validator-api` con tests de *red-teaming* científico).
-> No se han creado recursos cloud de pago, no se han conectado cuentas sociales y el interruptor global (`global_auto_publish_kill_switch`) arranca **activo (`TRUE`)**.
+> **Estado actual:** **Fase 0 confirmada en commit local (`f368f41`)** y **Fase 1 implementada y verificada en local** (conectores API/RSS *compliant* para las 19 fuentes configuradas, watch `ETag`/sitemap para Anthropic y GitHub Releases para Meta AI, verificadores deterministas HTTP/SSRF + Crossref + OpenAlex + PubMed con detección de retracciones, migración `003_ingestion_state.sql`, 3 workflows n8n exportados sin credenciales y política de **voz humana propia del propietario** sin TTS).
+> No se ha ejecutado `git push` (pendiente confirmar visibilidad pública/privada), no se han creado recursos cloud de pago, no se han conectado cuentas sociales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)**.
 
 ## Estructura del repositorio
 

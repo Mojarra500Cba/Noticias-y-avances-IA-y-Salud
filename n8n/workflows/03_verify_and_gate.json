@@ -1,0 +1,53 @@
+{
+  "name": "03_verify_and_gate",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook-verify",
+      "name": "Webhook candidato a verificar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "path": "verify-candidate",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "http-verify-ids",
+      "name": "POST /v1/verify/identifiers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/verify/identifiers",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ primary_url: $json.body.canonical_url, doi: $json.body.identifiers?.doi || null, pmid: $json.body.identifiers?.pmid || null }) }}"
+      }
+    },
+    {
+      "id": "http-kill-switch",
+      "name": "Check Kill Switch fail-closed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "http://validator-api:8000/v1/kill-switch/status"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook candidato a verificar": {
+      "main": [[{ "node": "POST /v1/verify/identifiers", "type": "main", "index": 0 }]]
+    },
+    "POST /v1/verify/identifiers": {
+      "main": [[{ "node": "Check Kill Switch fail-closed", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 1, "credentials_included": false }
+}

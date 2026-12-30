@@ -123,8 +123,16 @@ services:
       VALIDATOR_FAIL_CLOSED: ${VALIDATOR_FAIL_CLOSED:-true}
       INITIAL_KILL_SWITCH_ACTIVE: ${INITIAL_KILL_SWITCH_ACTIVE:-true}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-es-ES}
+      VOICE_MODE: ${VOICE_MODE:-human_owner_recording}
+      SOURCES_YAML_PATH: /app/config/sources.yaml
       CROSSREF_MAILTO: ${CROSSREF_MAILTO:-editorial@example.com}
       OPENALEX_MAILTO: ${OPENALEX_MAILTO:-editorial@example.com}
+      NCBI_API_KEY: ${NCBI_API_KEY:-}
+      NCBI_TOOL_NAME: ${NCBI_TOOL_NAME:-ai-medical-newsroom}
+      NCBI_CONTACT_EMAIL: ${NCBI_CONTACT_EMAIL:-editorial@example.com}
+      OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+    volumes:
+      - ./config:/app/config:ro
     networks:
       - internal
 

@@ -1,0 +1,23 @@
+# Política de voz y grabación audiovisual (decisión del propietario: 2026-12-30)
+
+voice_mode: human_owner_recording
+tts_enabled: false
+tts_fallback_allowed: false
+
+recording:
+  owner_voice: true
+  preferred_formats: ["wav", "m4a", "mp3"]
+  sample_rate_hz: 48000
+  target_loudness_lufs: -14
+  spanish_pace_wpm: 145
+  teleprompter_script_enabled: true
+
+subtitles:
+  auto_align_tool: "faster-whisper"
+  formats: ["srt", "vtt"]
+  run_mode: "local_or_media_worker"
+
+eu_ai_act_art50:
+  synthetic_voice: false
+  require_disclosure_if_ai_visuals_used: true
+  default_audio_label: "Voz humana del propietario"

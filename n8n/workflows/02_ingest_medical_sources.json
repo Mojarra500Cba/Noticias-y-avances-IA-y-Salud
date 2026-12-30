@@ -1,0 +1,61 @@
+{
+  "name": "02_ingest_medical_sources",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cron-med",
+      "name": "Cada 90 min (Salud y Regulación)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 90 }]
+        }
+      }
+    },
+    {
+      "id": "http-ingest-med",
+      "name": "POST validator-api /v1/ingest/preview (medical)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/ingest/preview",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"group\":\"medical\",\"max_items_per_source\":10}",
+        "options": { "timeout": 45000 }
+      }
+    },
+    {
+      "id": "if-med-errors",
+      "name": "Alerta si falla fuente médica/reguladora",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [800, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.sources_failed }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada 90 min (Salud y Regulación)": {
+      "main": [[{ "node": "POST validator-api /v1/ingest/preview (medical)", "type": "main", "index": 0 }]]
+    },
+    "POST validator-api /v1/ingest/preview (medical)": {
+      "main": [[{ "node": "Alerta si falla fuente médica/reguladora", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 1, "credentials_included": false }
+}

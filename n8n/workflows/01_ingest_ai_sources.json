@@ -1,0 +1,61 @@
+{
+  "name": "01_ingest_ai_sources",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cron-ai",
+      "name": "Cada 60 min (IA)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 60 }]
+        }
+      }
+    },
+    {
+      "id": "http-ingest-ai",
+      "name": "POST validator-api /v1/ingest/preview (ai)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/ingest/preview",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"group\":\"ai\",\"max_items_per_source\":10}",
+        "options": { "timeout": 30000 }
+      }
+    },
+    {
+      "id": "if-source-errors",
+      "name": "Hay fuentes con error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [780, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.sources_failed }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada 60 min (IA)": {
+      "main": [[{ "node": "POST validator-api /v1/ingest/preview (ai)", "type": "main", "index": 0 }]]
+    },
+    "POST validator-api /v1/ingest/preview (ai)": {
+      "main": [[{ "node": "Hay fuentes con error?", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 1, "credentials_included": false }
+}
