@@ -155,11 +155,38 @@ function renderStoryList() {
   }
 }
 
+function estimateTeleprompterLocal(text) {
+  const words = (text || "").trim().match(/[\p{L}\p{N}]+/gu) || [];
+  const wordCount = words.length;
+  const duration = Math.round(((wordCount / 145) * 60 + 2.0) * 10) / 10;
+  const formats = [];
+  if (duration >= 15 && duration <= 58) formats.push("youtube_short");
+  if (duration >= 15 && duration <= 75) formats.push("instagram_reel", "tiktok");
+  if (duration >= 30 && duration <= 140) formats.push("x_video");
+  if (duration >= 180) formats.push("youtube_long");
+  if (!formats.length) formats.push("needs_script_length_adjustment");
+  return {
+    word_count: wordCount,
+    estimated_duration_seconds: duration,
+    recommended_formats: formats,
+  };
+}
+
 async function selectStory(storyId) {
   selectedStoryId = storyId;
   renderStoryList();
+  const cached = allStories.find((s) => s.story_id === storyId);
+  if (cached) {
+    document.getElementById("status-banner").hidden = true;
+    renderStoryDetail(
+      cached,
+      estimateTeleprompterLocal(cached.draft_script || cached.title)
+    );
+    return;
+  }
   try {
     const payload = await apiJson(`/v1/stories/${storyId}`);
+    document.getElementById("status-banner").hidden = true;
     renderStoryDetail(payload.story, payload.teleprompter);
   } catch (err) {
     showStatus(`Error cargando ficha: ${err.message}`, true);

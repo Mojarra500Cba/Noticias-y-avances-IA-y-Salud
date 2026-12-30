@@ -97,6 +97,7 @@ html {
   line-height: 1.5;
   background: var(--bg);
   color: var(--text);
+  scroll-padding-block-start: 5.5rem;
 }
 
 body {
@@ -272,6 +273,10 @@ select {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
+}
+
+#search-input {
+  min-inline-size: 17rem;
 }
 
 :focus-visible {
