@@ -1,0 +1,23 @@
+# Plantilla Caddyfile (TLS automático Let's Encrypt).
+# Recomendado añadir Cloudflare Access / VPN WireGuard delante de ambos subdominios.
+
+{
+    email {$ACME_EMAIL}
+}
+
+{$N8N_HOST} {
+    encode gzip
+    reverse_proxy n8n-main:5678
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+    }
+}
+
+# El panel editorial se añadirá en Fase 2 (profile: panel)
+# {$PANEL_HOST} {
+#     encode gzip
+#     reverse_proxy editorial-panel:3000
+# }

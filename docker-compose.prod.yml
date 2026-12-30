@@ -1,0 +1,29 @@
+# Override de Producción Recomendada (2 nodos aislados: Nodo A Orquestación + Nodo B Media Render).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile edge up -d
+# Nota: el media-worker (FFmpeg/Remotion) se desplegará en Nodo B separado en Fase 3.
+
+services:
+  n8n-worker:
+    command: worker --concurrency=4
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  validator-api:
+    environment:
+      VALIDATOR_FAIL_CLOSED: "true"
+      INITIAL_KILL_SWITCH_ACTIVE: "true"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  postgres:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2G

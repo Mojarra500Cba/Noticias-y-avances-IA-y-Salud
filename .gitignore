@@ -1,0 +1,47 @@
+# Environment & secrets (NUNCA versionar secretos reales)
+.env
+.env.*
+!.env.example
+*.age
+!*.sops.yaml.example
+secrets/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js / Remotion
+node_modules/
+.next/
+out/
+coverage/
+
+# Media & local runtime data
+tmp/
+media-output/
+backups/
+*.mp4
+*.mov
+*.wav
+*.mp3
+postgres_data/
+redis_data/
+n8n_data/
+uptime_kuma_data/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

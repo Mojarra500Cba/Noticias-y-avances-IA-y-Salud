@@ -1,0 +1,207 @@
+# Catálogo de fuentes primarias oficiales y señales de tendencia (compliant: API / RSS)
+# Prohibido scraping no autorizado o elusión de paywalls.
+
+version: "1.0"
+locale_primary: "es-ES"
+
+sources:
+  # --- IA y Tecnología (Fuentes primarias) ---
+  - id: openai_news
+    name: OpenAI News
+    domain: ai_tech
+    tier: primary_lab
+    method: rss
+    url: "https://openai.com/news/rss.xml"
+    poll_interval_minutes: 60
+    initial_backfill_days: 7
+    enabled: true
+
+  - id: google_deepmind
+    name: Google DeepMind Blog
+    domain: ai_medicine
+    tier: primary_lab
+    method: rss
+    url: "https://deepmind.google/blog/rss.xml"
+    poll_interval_minutes: 60
+    initial_backfill_days: 7
+    enabled: true
+
+  - id: nvidia_newsroom_ai
+    name: NVIDIA Newsroom (RSS)
+    domain: ai_tech
+    tier: primary_lab
+    method: rss
+    url: "https://nvidianews.nvidia.com/rss"
+    poll_interval_minutes: 60
+    notes: "Filtrar categorías Generative AI y Healthcare and Life Sciences"
+    enabled: true
+
+  - id: microsoft_research
+    name: Microsoft Research
+    domain: ai_tech
+    tier: primary_lab
+    method: rss
+    url: "https://www.microsoft.com/en-us/research/feed/"
+    poll_interval_minutes: 120
+    enabled: true
+
+  - id: huggingface_blog
+    name: Hugging Face Blog
+    domain: ai_tech
+    tier: primary_ecosystem
+    method: rss
+    url: "https://huggingface.co/blog/feed.xml"
+    poll_interval_minutes: 120
+    enabled: true
+
+  - id: anthropic_watch
+    name: Anthropic Announcements (watch compliant)
+    domain: ai_tech
+    tier: primary_lab
+    method: etag_sitemap_plus_github
+    sitemap_url: "https://www.anthropic.com/sitemap.xml"
+    github_releases_atom: "https://github.com/anthropics/anthropic-sdk-python/releases.atom"
+    poll_interval_minutes: 120
+    notes: "Sin RSS oficial verificado a dic 2026; respetar ETag/If-Modified-Since y robots.txt"
+    enabled: true
+
+  - id: meta_ai_watch
+    name: Meta AI / Llama Releases (watch compliant)
+    domain: ai_tech
+    tier: primary_lab
+    method: github_releases_atom
+    github_releases_atom: "https://github.com/meta-llama/llama-models/releases.atom"
+    poll_interval_minutes: 120
+    notes: "Sin RSS oficial verificado a dic 2026; complementar con medios tech autorizados"
+    enabled: true
+
+  - id: arxiv_ai_bio
+    name: arXiv (cs.AI, cs.LG, cs.CL, q-bio)
+    domain: ai_tech
+    tier: preprint_repository
+    method: api_atom
+    url: "https://export.arxiv.org/api/query"
+    categories: ["cs.AI", "cs.LG", "cs.CL", "q-bio.QM", "stat.ML"]
+    poll_interval_minutes: 720
+    min_request_interval_seconds: 3
+    default_publication_status: preprint
+    enabled: true
+
+  # --- Medicina, Regulación e Investigación Biomédica ---
+  - id: pubmed_ncbi
+    name: PubMed (NCBI E-utilities)
+    domain: biomedical_research
+    tier: primary_scientific_index
+    method: rest_api
+    base_url: "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+    rate_limit_no_key_rps: 3
+    rate_limit_with_key_rps: 10
+    poll_interval_minutes: 180
+    enabled: true
+
+  - id: europe_pmc
+    name: Europe PMC Open Access
+    domain: biomedical_research
+    tier: primary_scientific_index
+    method: rest_api
+    base_url: "https://www.ebi.ac.uk/europepmc/webservices/rest"
+    poll_interval_minutes: 240
+    enabled: true
+
+  - id: clinicaltrials_v2
+    name: ClinicalTrials.gov REST API v2
+    domain: medicine_health
+    tier: trial_registry
+    method: rest_api
+    base_url: "https://clinicaltrials.gov/api/v2/studies"
+    poll_interval_minutes: 360
+    enabled: true
+
+  - id: medrxiv_biorxiv
+    name: medRxiv / bioRxiv API
+    domain: biomedical_research
+    tier: preprint_repository
+    method: rest_api
+    base_url: "https://api.biorxiv.org/details"
+    poll_interval_minutes: 1440
+    max_window_days: 7
+    default_publication_status: preprint
+    enabled: true
+
+  - id: aemps_cima_rss
+    name: AEMPS (España) — CIMA REST API + RSS
+    domain: medicine_health
+    tier: regulatory_high_risk
+    method: rest_api_and_rss
+    base_url: "https://cima.aemps.es/cima/rest"
+    rss_urls:
+      - "https://www.aemps.gob.es/informa/rss/ultima-info/"
+      - "https://www.aemps.gob.es/informa/rss/boletinmensual/"
+    poll_interval_minutes: 60
+    force_risk_level: HIGH
+    enabled: true
+
+  - id: ema_rss
+    name: EMA (Unión Europea) — RSS oficial y CTIS
+    domain: medicine_health
+    tier: regulatory_high_risk
+    method: rss
+    reference_page: "https://www.ema.europa.eu/en/news-events/rss-feeds"
+    ctis_reference: "https://euclinicaltrials.eu"
+    poll_interval_minutes: 90
+    force_risk_level: HIGH
+    enabled: true
+
+  - id: openfda
+    name: FDA / openFDA API
+    domain: medicine_health
+    tier: regulatory_high_risk
+    method: rest_api
+    base_url: "https://api.fda.gov"
+    poll_interval_minutes: 120
+    force_risk_level: HIGH
+    enabled: true
+
+  - id: who_news
+    name: OMS / WHO News & Emergencies
+    domain: medicine_health
+    tier: regulatory_high_risk
+    method: rss
+    reference_page: "https://www.who.int/rss-feeds"
+    poll_interval_minutes: 90
+    force_risk_level: HIGH
+    enabled: true
+
+  - id: crossref_openalex
+    name: Crossref & OpenAlex (Verificación DOI / retracciones / metadatos)
+    domain: biomedical_research
+    tier: verification_authority
+    method: rest_api
+    crossref_base: "https://api.crossref.org/works"
+    openalex_base: "https://api.openalex.org/works"
+    role: verifier_only
+    enabled: true
+
+  # --- Señales de tendencia (NO válidas como fuente primaria científica) ---
+  - id: hacker_news
+    name: Hacker News Firebase API
+    domain: ai_tech
+    tier: trend_signal_only
+    method: rest_api
+    base_url: "https://hacker-news.firebaseio.com/v0"
+    poll_interval_minutes: 30
+    can_be_primary_source: false
+    enabled: true
+
+  - id: tech_media_rss
+    name: Medios tech autorizados (señal editorial y cobertura secundaria)
+    domain: ai_tech
+    tier: trend_signal_only
+    method: rss
+    feeds:
+      - "https://www.technologyreview.com/feed/"
+      - "https://feeds.arstechnica.com/arstechnica/technology-lab"
+      - "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+    poll_interval_minutes: 60
+    can_be_primary_source: false
+    enabled: true
