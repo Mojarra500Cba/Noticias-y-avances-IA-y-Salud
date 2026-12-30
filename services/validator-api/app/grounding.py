@@ -77,9 +77,7 @@ def find_plagiarized_spans(
 
 def run_grounding_check(req: GroundingCheckRequest) -> GroundingCheckResponse:
     ungrounded = find_ungrounded_numbers(req.draft_text, req.evidence_spans)
-    plagiarized = find_plagiarized_spans(
-        req.draft_text, req.reference_texts, req.max_ngram_words
-    )
+    plagiarized = find_plagiarized_spans(req.draft_text, req.reference_texts, req.max_ngram_words)
     return GroundingCheckResponse(
         passed=not ungrounded and not plagiarized,
         ungrounded_numbers=ungrounded,

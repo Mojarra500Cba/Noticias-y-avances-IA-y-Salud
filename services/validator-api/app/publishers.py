@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
-from app.editorial_store import EditorialStory, InMemoryEditorialStore
+from app.editorial_store import EditorialStory
 from app.kill_switch import KillSwitchGuard
 from app.schemas import MEDICAL_DOMAINS, EditorialState, RiskLevel
 
@@ -60,9 +60,7 @@ class PublishExecuteRequest(BaseModel):
     tiktok_context: TikTokAuditContext = Field(default_factory=TikTokAuditContext)
     simulated_http_error: Optional[int] = Field(
         default=None,
-        description=(
-            "Optional HTTP error code (429, 503, 401, 403) for retry/DLQ chaos testing"
-        ),
+        description=("Optional HTTP error code (429, 503, 401, 403) for retry/DLQ chaos testing"),
     )
 
 
@@ -152,8 +150,8 @@ def validate_platform_rules(req: PublishExecuteRequest) -> tuple[list[str], list
 class ShadowPublisherEngine:
     """Deterministic multiplatform publisher with fail-closed kill switch, idempotency, and DLQ."""
 
-    def __init__(self, store: InMemoryEditorialStore, guard: KillSwitchGuard) -> None:
-        self._store = store
+    def __init__(self, store: object, guard: KillSwitchGuard) -> None:
+        self._store: Any = store
         self._guard = guard
         self._records_by_key: dict[str, PublishRecord] = {}
         self._dlq: list[PublishRecord] = []
@@ -163,10 +161,32 @@ class ShadowPublisherEngine:
     def external_call_count(self) -> int:
         return self._external_call_count
 
+    def _has_pg_pub_persistence(self) -> bool:
+        return hasattr(self._store, "save_publication") and hasattr(
+            self._store, "get_publication_by_key"
+        )
+
+    def _get_existing(self, idem_key: str) -> Optional[PublishRecord]:
+        if self._has_pg_pub_persistence():
+            return self._store.get_publication_by_key(idem_key)
+        return self._records_by_key.get(idem_key)
+
+    def _persist(self, rec: PublishRecord, caption_text: str) -> None:
+        if self._has_pg_pub_persistence():
+            self._store.save_publication(rec, caption_text)
+        else:
+            self._records_by_key[rec.idempotency_key] = rec
+            if rec.status == PublishStatus.DLQ:
+                self._dlq.append(rec)
+
     def list_records(self) -> list[PublishRecord]:
+        if self._has_pg_pub_persistence():
+            return self._store.list_publications(dlq_only=False)
         return sorted(self._records_by_key.values(), key=lambda r: r.created_at, reverse=True)
 
     def list_dlq(self) -> list[PublishRecord]:
+        if self._has_pg_pub_persistence():
+            return self._store.list_publications(dlq_only=True)
         return list(reversed(self._dlq))
 
     def _check_editorial_permission(self, story: EditorialStory) -> Optional[str]:
@@ -186,8 +206,35 @@ class ShadowPublisherEngine:
         now = datetime.now(timezone.utc)
         idem_key = build_idempotency_key(req.story_id, req.platform, req.format, req.version)
 
+        # Optional Redis distributed lock prevents concurrent double-publish races
+        has_lock = hasattr(self._store, "acquire_publish_lock")
+        if has_lock and not self._store.acquire_publish_lock(idem_key, ttl_seconds=30):
+            existing = self._get_existing(idem_key)
+            if existing:
+                return existing.model_copy(update={"idempotency_replayed": True})
+            return PublishRecord(
+                pub_id=uuid4(),
+                story_id=req.story_id,
+                platform=req.platform,
+                format=req.format,
+                idempotency_key=idem_key,
+                status=PublishStatus.QUEUED,
+                shadow_mode=req.shadow_mode,
+                error_detail="publish_lock_busy_retry_shortly",
+                created_at=now,
+            )
+
+        try:
+            return self._execute_locked(req, idem_key, now)
+        finally:
+            if has_lock:
+                self._store.release_publish_lock(idem_key)
+
+    def _execute_locked(
+        self, req: PublishExecuteRequest, idem_key: str, now: datetime
+    ) -> PublishRecord:
         # 1. Idempotency check (anti-double publish)
-        existing = self._records_by_key.get(idem_key)
+        existing = self._get_existing(idem_key)
         if existing and existing.status in {
             PublishStatus.SHADOW_PUBLISHED,
             PublishStatus.PUBLISHED,
@@ -257,7 +304,7 @@ class ShadowPublisherEngine:
                 error_detail="; ".join(hard_errors),
                 created_at=now,
             )
-            self._dlq.append(rec)
+            self._persist(rec, req.caption_text)
             self._store._record_audit(
                 actor="publisher",
                 action="publish_rejected_platform_rules",
@@ -269,7 +316,7 @@ class ShadowPublisherEngine:
 
         # 5. Live mode safeguard (blocked until OAuth credentials are explicitly provisioned)
         if not req.shadow_mode:
-            rec = PublishRecord(
+            return PublishRecord(
                 pub_id=uuid4(),
                 story_id=req.story_id,
                 platform=req.platform,
@@ -280,7 +327,6 @@ class ShadowPublisherEngine:
                 error_detail="live_oauth_credentials_not_connected_use_shadow_mode",
                 created_at=now,
             )
-            return rec
 
         # 6. Simulated HTTP chaos / Retry vs DLQ path
         if req.simulated_http_error is not None:
@@ -302,7 +348,7 @@ class ShadowPublisherEngine:
                     error_detail=f"transient_http_{req.simulated_http_error}",
                     created_at=now,
                 )
-                self._records_by_key[idem_key] = rec
+                self._persist(rec, req.caption_text)
                 return rec
             rec = PublishRecord(
                 pub_id=existing.pub_id if existing else uuid4(),
@@ -317,8 +363,7 @@ class ShadowPublisherEngine:
                 error_detail=f"dlq_http_{req.simulated_http_error}",
                 created_at=now,
             )
-            self._records_by_key[idem_key] = rec
-            self._dlq.append(rec)
+            self._persist(rec, req.caption_text)
             self._store._record_audit(
                 actor="publisher",
                 action="publish_routed_to_dlq",
@@ -346,7 +391,7 @@ class ShadowPublisherEngine:
             verified_post_exists=True,
             created_at=now,
         )
-        self._records_by_key[idem_key] = rec
+        self._persist(rec, req.caption_text)
         self._store._record_audit(
             actor="publisher",
             action="shadow_published",

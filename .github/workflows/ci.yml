@@ -20,6 +20,55 @@ jobs:
       - run: ruff check app tests
       - run: pytest -v
 
+  postgres-redis-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: newsroom_ci
+          POSTGRES_USER: newsroom_admin
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U newsroom_admin -d newsroom_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "services/validator-api[dev]"
+      - name: Apply SQL migrations 001..004
+        env:
+          TEST_DATABASE_URL: postgresql://newsroom_admin:ci_password@127.0.0.1:5432/newsroom_ci
+        run: |
+          python - <<'PY'
+          import os, pathlib, psycopg
+          conn = psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True)
+          for f in sorted(pathlib.Path("infra/postgres/init").glob("*.sql")):
+              conn.execute(f.read_text(encoding="utf-8"))
+          conn.close()
+          PY
+      - name: Run Postgres 16 + Redis 7 E2E integration tests
+        env:
+          RUN_PG_REDIS_INTEGRATION: "1"
+          TEST_DATABASE_URL: postgresql://newsroom_admin:ci_password@127.0.0.1:5432/newsroom_ci
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
+        run: pytest -v services/validator-api/tests/test_pg_redis_integration.py
+
   media-worker-tests:
     runs-on: ubuntu-latest
     defaults:

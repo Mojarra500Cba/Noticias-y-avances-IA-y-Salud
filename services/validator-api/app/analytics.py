@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -132,10 +132,13 @@ def _mean_non_null(values: list[Optional[float | int]]) -> Optional[float]:
 class AnalyticsEngine:
     """Stores per-publication metrics preserving NULL vs 0 and produces guardrailed insights."""
 
-    def __init__(self) -> None:
+    def __init__(self, backing_store: Optional[object] = None) -> None:
+        self._store: Any = backing_store
         self._snapshots: dict[tuple[UUID, str], NormalizedMetricSnapshot] = {}
 
     def record_snapshot(self, inp: MetricSnapshotInput) -> NormalizedMetricSnapshot:
+        if self._store is not None and hasattr(self._store, "save_metric_snapshot"):
+            return self._store.save_metric_snapshot(inp)
         avail = dict(PLATFORM_METRIC_AVAILABILITY[inp.platform])
         data = inp.model_dump()
         # Unless imported via manual_csv, unavailable official API metrics MUST stay NULL (None)
@@ -170,7 +173,10 @@ class AnalyticsEngine:
         return out
 
     def build_insights(self) -> EditorialInsightsResponse:
-        rows = list(self._snapshots.values())
+        if self._store is not None and hasattr(self._store, "list_metric_snapshots"):
+            rows = list(self._store.list_metric_snapshots())
+        else:
+            rows = list(self._snapshots.values())
         by_domain_map: dict[str, list[NormalizedMetricSnapshot]] = defaultdict(list)
         by_format_map: dict[str, list[NormalizedMetricSnapshot]] = defaultdict(list)
         by_platform_map: dict[str, list[NormalizedMetricSnapshot]] = defaultdict(list)

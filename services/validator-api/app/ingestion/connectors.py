@@ -19,7 +19,9 @@ from app.ingestion.feeds import (
 from app.ingestion.models import FeedConditionalState, NewsCandidate, SourceIngestionResult
 from app.schemas import Domain, PublicationStatus, RiskLevel, SourceIdentifiers
 
-USER_AGENT = "AI-Medical-Newsroom/0.1 (+https://github.com/Mojarra500Cba/Noticias-y-avances-IA-y-Salud)"
+USER_AGENT = (
+    "AI-Medical-Newsroom/0.1 (+https://github.com/Mojarra500Cba/Noticias-y-avances-IA-y-Salud)"
+)
 
 
 def _now() -> datetime:

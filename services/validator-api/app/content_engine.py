@@ -144,9 +144,8 @@ def _build_slides(
         if meta.limitations
         else "Limitaciones no detalladas en el extracto; requiere lectura crítica."
     )
-    coi_text = (
-        f"Conflictos de interés: {meta.conflicts_of_interest.status.value}."
-        + (f" {meta.conflicts_of_interest.details}" if meta.conflicts_of_interest.details else "")
+    coi_text = f"Conflictos de interés: {meta.conflicts_of_interest.status.value}." + (
+        f" {meta.conflicts_of_interest.details}" if meta.conflicts_of_interest.details else ""
     )
     is_medical = dossier.domain in MEDICAL_DOMAINS
     disclaimer = f"\n\n{MEDICAL_DISCLAIMER_ES}" if is_medical else ""
@@ -229,14 +228,8 @@ def build_content_bundle(req: ContentBundleRequest) -> ContentBundleResponse:
 
     sample_clause = f" Muestra: n={meta.sample_size_n}." if meta.sample_size_n else ""
     first_kr = meta.key_results[0] if meta.key_results else None
-    kr_clause = (
-        f" Resultado principal — {first_kr.metric}: {first_kr.value}."
-        if first_kr
-        else ""
-    )
-    limits_clause = (
-        f" Limitaciones: {meta.limitations[0]}" if meta.limitations else ""
-    )
+    kr_clause = f" Resultado principal — {first_kr.metric}: {first_kr.value}." if first_kr else ""
+    limits_clause = f" Limitaciones: {meta.limitations[0]}" if meta.limitations else ""
     disc_suffix = f"\n\n{MEDICAL_DISCLAIMER_ES}" if is_medical else ""
 
     short_script = (

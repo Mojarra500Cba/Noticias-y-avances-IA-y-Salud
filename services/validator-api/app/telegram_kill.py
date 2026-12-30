@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Any
 
-from app.editorial_store import InMemoryEditorialStore
+from pydantic import BaseModel
 
 
 class TelegramChat(BaseModel):
@@ -21,7 +21,7 @@ class TelegramUpdate(BaseModel):
 def handle_telegram_command(
     update: TelegramUpdate,
     *,
-    store: InMemoryEditorialStore,
+    store: Any,
     allowed_chat_id: str,
 ) -> dict[str, object]:
     """Process authenticated mobile kill-switch commands (/kill, /status, /resume)."""

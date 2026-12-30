@@ -1,11 +1,22 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile, status
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,6 +28,7 @@ from app.analytics import (
 )
 from app.config import settings
 from app.content_engine import ContentBundleRequest, ContentBundleResponse, build_content_bundle
+from app.crypto import OAuthTokenVault
 from app.editorial_store import (
     CreateStoryFromDossierRequest,
     EditorialPolicyError,
@@ -31,6 +43,7 @@ from app.ingestion.models import IngestPreviewRequest, IngestPreviewResponse
 from app.ingestion.registry import load_sources_catalog, run_ingest_preview
 from app.kill_switch import KillSwitchGuard
 from app.llm_router import LlmRouteDecision, LlmRouteRequest, route_llm_call
+from app.logging_config import TraceIdMiddleware, configure_json_logging
 from app.publishers import PublishExecuteRequest, PublishRecord, ShadowPublisherEngine
 from app.schemas import (
     Domain,
@@ -40,6 +53,7 @@ from app.schemas import (
     GroundingCheckRequest,
     GroundingCheckResponse,
 )
+from app.storage_r2 import CloudflareR2Storage
 from app.telegram_kill import TelegramUpdate, handle_telegram_command
 from app.verifiers import (
     IdentifierVerificationRequest,
@@ -48,21 +62,88 @@ from app.verifiers import (
 )
 from app.voice import VoiceEstimateRequest, VoiceEstimateResponse, estimate_teleprompter_script
 
-app = FastAPI(title=settings.app_name, version="0.4.0")
+logger = configure_json_logging(settings.log_level)
 
-_store = InMemoryEditorialStore(
-    initial_kill_switch=settings.initial_kill_switch_active,
-    seed_samples=settings.seed_demo_stories,
+_r2 = CloudflareR2Storage(
+    account_id=settings.r2_account_id,
+    access_key_id=settings.r2_access_key_id,
+    secret_access_key=settings.r2_secret_access_key,
+    bucket_media=settings.r2_bucket_media,
+    public_base_url=settings.r2_public_base_url,
 )
 
-# Guard checks both store state and fail-closed semantics.
-_kill_switch_guard = KillSwitchGuard(
-    redis_reader=lambda: _store.get_kill_switch(),
-    postgres_reader=lambda: _store.get_kill_switch(),
-    fail_closed=settings.validator_fail_closed,
+_token_vault = (
+    OAuthTokenVault(settings.oauth_tokens_encryption_key_base64)
+    if settings.oauth_tokens_encryption_key_base64
+    else None
 )
-_publisher = ShadowPublisherEngine(store=_store, guard=_kill_switch_guard)
-_analytics = AnalyticsEngine()
+
+
+def _init_runtime() -> tuple[Any, KillSwitchGuard, ShadowPublisherEngine, AnalyticsEngine]:
+    if settings.storage_backend.lower() == "postgres":
+        from app.pg_store import PostgresRedisEditorialStore
+
+        if not settings.database_url or not settings.redis_url:
+            raise RuntimeError("STORAGE_BACKEND=postgres requires DATABASE_URL and REDIS_URL")
+        pg_store = PostgresRedisEditorialStore(
+            database_url=settings.database_url,
+            redis_url=settings.redis_url,
+            r2_storage=_r2,
+            token_vault=_token_vault,
+        )
+        guard = KillSwitchGuard(
+            redis_reader=pg_store.get_kill_switch_redis,
+            postgres_reader=pg_store.get_kill_switch_postgres,
+            fail_closed=settings.validator_fail_closed,
+        )
+        return (
+            pg_store,
+            guard,
+            ShadowPublisherEngine(store=pg_store, guard=guard),
+            AnalyticsEngine(backing_store=pg_store),
+        )
+
+    mem_store = InMemoryEditorialStore(
+        initial_kill_switch=settings.initial_kill_switch_active,
+        seed_samples=settings.seed_demo_stories,
+    )
+    guard = KillSwitchGuard(
+        redis_reader=lambda: mem_store.get_kill_switch(),
+        postgres_reader=lambda: mem_store.get_kill_switch(),
+        fail_closed=settings.validator_fail_closed,
+    )
+    return (
+        mem_store,
+        guard,
+        ShadowPublisherEngine(store=mem_store, guard=guard),
+        AnalyticsEngine(),
+    )
+
+
+_store, _kill_switch_guard, _publisher, _analytics = _init_runtime()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    logger.info(
+        "service_startup",
+        extra={
+            "extra_fields": {
+                "storage_backend": settings.storage_backend,
+                "voice_mode": settings.voice_mode,
+                "r2_configured": _r2.is_configured,
+                "fail_closed": settings.validator_fail_closed,
+            }
+        },
+    )
+    yield
+    if hasattr(_store, "close"):
+        _store.close()
+    logger.info("service_shutdown")
+
+
+app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
+app.add_middleware(TraceIdMiddleware, logger=logger)
 
 
 def require_internal_token(authorization: str | None = Header(default=None)) -> None:
@@ -81,8 +162,24 @@ def healthz() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "validator-api",
-        "version": "0.4.0",
+        "version": "1.0.0",
+        "storage_backend": settings.storage_backend,
         "voice_mode": settings.voice_mode,
+    }
+
+
+@app.get("/readyz")
+def readyz(response: Response) -> dict[str, object]:
+    if hasattr(_store, "check_readiness"):
+        status_obj = _store.check_readiness()
+        if not status_obj.get("ready", False):
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return status_obj
+    return {
+        "ready": True,
+        "backend": "memory",
+        "r2_configured": _r2.is_configured,
+        "oauth_vault_configured": _token_vault is not None,
     }
 
 
@@ -223,7 +320,10 @@ def list_audit_events(
     limit: int = 50, _: None = Depends(require_internal_token)
 ) -> dict[str, object]:
     bounded = max(1, min(limit, 200))
-    events = list(reversed(_store.audit_events[-bounded:]))
+    if hasattr(_store, "list_audit_events"):
+        events = _store.list_audit_events(limit=bounded)
+    else:
+        events = list(reversed(_store.audit_events[-bounded:]))
     return {"count": len(events), "events": [e.model_dump(mode="json") for e in events]}
 
 
@@ -341,10 +441,22 @@ def analytics_insights(_: None = Depends(require_internal_token)) -> EditorialIn
 
 
 @app.post("/v1/llm/route", response_model=LlmRouteDecision)
-def llm_route(
-    req: LlmRouteRequest, _: None = Depends(require_internal_token)
-) -> LlmRouteDecision:
+def llm_route(req: LlmRouteRequest, _: None = Depends(require_internal_token)) -> LlmRouteDecision:
     return route_llm_call(req)
+
+
+@app.get("/v1/llm/daily-spend")
+def llm_daily_spend(_: None = Depends(require_internal_token)) -> dict[str, object]:
+    spend = _store.get_daily_llm_spend_usd() if hasattr(_store, "get_daily_llm_spend_usd") else 0.0
+    budget = settings.daily_llm_budget_usd
+    ratio = round((spend / budget) * 100.0, 2) if budget > 0 else 100.0
+    return {
+        "daily_spend_usd": round(spend, 6),
+        "daily_budget_usd": budget,
+        "utilization_pct": ratio,
+        "warning_80pct": ratio >= 80.0,
+        "hard_stopped": spend >= budget,
+    }
 
 
 # Optional static Editorial Panel mount (zero-build preview & local operations)

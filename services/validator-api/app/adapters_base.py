@@ -50,8 +50,7 @@ class PlatformAdapter(Protocol):
         """Must check guard.check().active == False atomically before HTTP POST."""
         ...
 
-    def verify_published(self, external_post_id: str) -> bool:
-        ...
+    def verify_published(self, external_post_id: str) -> bool: ...
 
 
 def should_include_link_in_x_main_post(is_cost_sensitive_mode: bool = True) -> bool:

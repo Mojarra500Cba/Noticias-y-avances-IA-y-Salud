@@ -119,9 +119,14 @@ services:
     container_name: newsroom-validator-api
     restart: unless-stopped
     environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-postgres}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-newsroom_admin}:${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_PASSWORD}@postgres:5432/${POSTGRES_DB:-newsroom}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-CHANGE_ME_REDIS_PASSWORD}@redis:6379/0
       VALIDATOR_API_TOKEN: ${VALIDATOR_API_TOKEN:-}
       VALIDATOR_FAIL_CLOSED: ${VALIDATOR_FAIL_CLOSED:-true}
       INITIAL_KILL_SWITCH_ACTIVE: ${INITIAL_KILL_SWITCH_ACTIVE:-true}
+      DAILY_LLM_BUDGET_USD: ${DAILY_LLM_BUDGET_USD:-10.00}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-es-ES}
       VOICE_MODE: ${VOICE_MODE:-human_owner_recording}
       SOURCES_YAML_PATH: /app/config/sources.yaml
@@ -131,10 +136,26 @@ services:
       NCBI_TOOL_NAME: ${NCBI_TOOL_NAME:-ai-medical-newsroom}
       NCBI_CONTACT_EMAIL: ${NCBI_CONTACT_EMAIL:-editorial@example.com}
       OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_MEDIA: ${R2_BUCKET_MEDIA:-newsroom-media}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+      OAUTH_TOKENS_ENCRYPTION_KEY_BASE64: ${OAUTH_TOKENS_ENCRYPTION_KEY_BASE64:-}
       SERVE_PANEL_STATIC: "false"
       VOICEOVER_UPLOAD_DIR: /data/voiceovers
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
       TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     volumes:
       - ./config:/app/config:ro
       - voiceover_data:/data/voiceovers

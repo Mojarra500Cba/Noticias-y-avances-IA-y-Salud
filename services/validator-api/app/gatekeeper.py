@@ -62,8 +62,7 @@ def evaluate_gate(dossier: EvidenceDossier) -> GateDecision:
     if dossier.primary_source.access_type == AccessType.UNREACHABLE:
         blocked_reasons.append("primary_source_unreachable")
     elif (
-        dossier.primary_source.http_status is not None
-        and dossier.primary_source.http_status >= 400
+        dossier.primary_source.http_status is not None and dossier.primary_source.http_status >= 400
     ):
         blocked_reasons.append(f"primary_source_http_{dossier.primary_source.http_status}")
 

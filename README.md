@@ -2,7 +2,7 @@
 
 Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual con **voz humana propia**, distribuir en 6 redes sociales y analizar resultados en IA, medicina, IA aplicada a la salud e investigación biomédica.
 
-> **Estado actual:** **Fases 0 a 5 completadas y verificadas en código y pruebas locales.**
+> **Estado actual:** **Fases 0 a 5 + capa de persistencia profesional v1.0.0 completadas y verificadas** (incluyendo prueba real extremo a extremo sobre contenedores **PostgreSQL 16 + `pgvector`** y **Redis 7**, simulacro de `backup_pg.sh` + `restore_pg.sh`, bóveda **AES-256-GCM** para OAuth, cliente **Cloudflare R2** y logs JSON con `X-Trace-Id`).
 > No se han creado recursos cloud de pago, no se han conectado cuentas sociales reales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)** por seguridad (*fail-closed*).
 
 ## Estructura del repositorio
@@ -20,15 +20,17 @@ Redacción digital autónoma 24/7 para investigar, verificar con rigor científi
 │   ├── postgres/init/
 │   │   ├── 001_schema.sql               # Esquema PG16 + pgvector, constraints duros de rigor y auditoría append-only
 │   │   ├── 002_roles.sql                # Rol read-only (newsroom_analyst_ro) para Performance Analyst
-│   │   └── 003_ingestion_state.sql      # Polling incremental (ETag/Last-Modified) y raw_candidates
+│   │   ├── 003_ingestion_state.sql      # Polling incremental (ETag/Last-Modified) y raw_candidates
+│   │   └── 004_runtime_parity.sql       # Paridad runtime: voz humana, Shadow Mode, backoff/DLQ y métricas
 │   └── scripts/
-│       ├── backup_pg.sh                 # pg_dump cifrado opcional con age + retención 30 días
+│       ├── backup_pg.sh                 # pg_dump cifrado opcional con age + subida R2 + retención 30 días
 │       ├── restore_pg.sh                # Restauración verificada en BD de prueba DR
 │       └── kill_switch.sh               # Control atómico PG + Redis (on/off/status)
 ├── n8n/workflows/                       # 9 workflows JSON exportados sin credenciales (01..08 + 99 DLQ/alertas)
 ├── prompts/                             # System prompts v1.0 de los 11 agentes lógicos
 ├── services/
-│   ├── validator-api/                   # Core API v0.4.0: ingesta, verificadores DOI/PMID/SSRF, gatekeeper, grounding,
+│   ├── validator-api/                   # Core API v1.0.0: PostgreSQL 16 + Redis 7, AES-256-GCM vault, R2, JSON logs,
+│   │                                    # /readyz, ingesta, verificadores DOI/PMID/SSRF, gatekeeper, grounding,
 │   │                                    # content bundle, Shadow Mode publishers (6 redes), LLM router y analítica
 │   ├── editorial-panel/                 # Panel Editorial (3 estados, Kill Switch <dialog>, toggles Tech/Med, audio humano)
 │   └── media-worker/                    # Normalización voz humana -14 LUFS, SRT/VTT, carrusel SVG 4:5, FFmpeg y Remotion
