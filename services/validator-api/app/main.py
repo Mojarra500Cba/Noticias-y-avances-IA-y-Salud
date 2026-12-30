@@ -9,6 +9,12 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadF
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.analytics import (
+    AnalyticsEngine,
+    EditorialInsightsResponse,
+    MetricSnapshotInput,
+    NormalizedMetricSnapshot,
+)
 from app.config import settings
 from app.content_engine import ContentBundleRequest, ContentBundleResponse, build_content_bundle
 from app.editorial_store import (
@@ -24,6 +30,8 @@ from app.grounding import run_grounding_check
 from app.ingestion.models import IngestPreviewRequest, IngestPreviewResponse
 from app.ingestion.registry import load_sources_catalog, run_ingest_preview
 from app.kill_switch import KillSwitchGuard
+from app.llm_router import LlmRouteDecision, LlmRouteRequest, route_llm_call
+from app.publishers import PublishExecuteRequest, PublishRecord, ShadowPublisherEngine
 from app.schemas import (
     Domain,
     EditorialState,
@@ -40,7 +48,7 @@ from app.verifiers import (
 )
 from app.voice import VoiceEstimateRequest, VoiceEstimateResponse, estimate_teleprompter_script
 
-app = FastAPI(title=settings.app_name, version="0.3.0")
+app = FastAPI(title=settings.app_name, version="0.4.0")
 
 _store = InMemoryEditorialStore(
     initial_kill_switch=settings.initial_kill_switch_active,
@@ -53,6 +61,8 @@ _kill_switch_guard = KillSwitchGuard(
     postgres_reader=lambda: _store.get_kill_switch(),
     fail_closed=settings.validator_fail_closed,
 )
+_publisher = ShadowPublisherEngine(store=_store, guard=_kill_switch_guard)
+_analytics = AnalyticsEngine()
 
 
 def require_internal_token(authorization: str | None = Header(default=None)) -> None:
@@ -71,7 +81,7 @@ def healthz() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "validator-api",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "voice_mode": settings.voice_mode,
     }
 
@@ -294,6 +304,47 @@ def voice_estimate(
     req: VoiceEstimateRequest, _: None = Depends(require_internal_token)
 ) -> VoiceEstimateResponse:
     return estimate_teleprompter_script(req)
+
+
+@app.post("/v1/publish/execute", response_model=PublishRecord)
+def publish_execute(
+    req: PublishExecuteRequest, _: None = Depends(require_internal_token)
+) -> PublishRecord:
+    try:
+        return _publisher.execute(req)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="story_not_found") from exc
+
+
+@app.get("/v1/publish/records")
+def publish_records(_: None = Depends(require_internal_token)) -> dict[str, object]:
+    items = _publisher.list_records()
+    return {"count": len(items), "records": [r.model_dump(mode="json") for r in items]}
+
+
+@app.get("/v1/publish/dlq")
+def publish_dlq(_: None = Depends(require_internal_token)) -> dict[str, object]:
+    items = _publisher.list_dlq()
+    return {"count": len(items), "dlq": [r.model_dump(mode="json") for r in items]}
+
+
+@app.post("/v1/analytics/snapshots", response_model=NormalizedMetricSnapshot)
+def analytics_record_snapshot(
+    req: MetricSnapshotInput, _: None = Depends(require_internal_token)
+) -> NormalizedMetricSnapshot:
+    return _analytics.record_snapshot(req)
+
+
+@app.get("/v1/analytics/insights", response_model=EditorialInsightsResponse)
+def analytics_insights(_: None = Depends(require_internal_token)) -> EditorialInsightsResponse:
+    return _analytics.build_insights()
+
+
+@app.post("/v1/llm/route", response_model=LlmRouteDecision)
+def llm_route(
+    req: LlmRouteRequest, _: None = Depends(require_internal_token)
+) -> LlmRouteDecision:
+    return route_llm_call(req)
 
 
 # Optional static Editorial Panel mount (zero-build preview & local operations)

@@ -1,0 +1,70 @@
+{
+  "name": "07_publisher_shadow_mode",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook-publish",
+      "name": "Webhook solicitud de publicación",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "parameters": {
+        "path": "publish-shadow",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "http-ks-check",
+      "name": "Pre-flight Kill Switch (fail-closed)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "http://validator-api:8000/v1/kill-switch/status"
+      }
+    },
+    {
+      "id": "if-ks-off",
+      "name": "Kill Switch OFF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 300],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            { "value1": "={{ $json.active }}", "value2": false }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-publish-exec",
+      "name": "POST /v1/publish/execute (shadow_mode=true)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 250],
+      "parameters": {
+        "method": "POST",
+        "url": "http://validator-api:8000/v1/publish/execute",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...$('Webhook solicitud de publicación').item.json.body, shadow_mode: true }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook solicitud de publicación": {
+      "main": [[{ "node": "Pre-flight Kill Switch (fail-closed)", "type": "main", "index": 0 }]]
+    },
+    "Pre-flight Kill Switch (fail-closed)": {
+      "main": [[{ "node": "Kill Switch OFF?", "type": "main", "index": 0 }]]
+    },
+    "Kill Switch OFF?": {
+      "main": [[{ "node": "POST /v1/publish/execute (shadow_mode=true)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 4, "credentials_included": false, "shadow_mode_enforced": true }
+}

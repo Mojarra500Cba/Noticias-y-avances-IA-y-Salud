@@ -1,0 +1,36 @@
+{
+  "name": "08_analytics_collector",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cron-analytics",
+      "name": "Cada 6 horas (T+1h..T+30d)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 6 }]
+        }
+      }
+    },
+    {
+      "id": "http-insights",
+      "name": "GET /v1/analytics/insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "http://validator-api:8000/v1/analytics/insights"
+      }
+    }
+  ],
+  "connections": {
+    "Cada 6 horas (T+1h..T+30d)": {
+      "main": [[{ "node": "GET /v1/analytics/insights", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 5, "credentials_included": false }
+}

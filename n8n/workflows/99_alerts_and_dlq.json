@@ -1,0 +1,53 @@
+{
+  "name": "99_alerts_and_dlq",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cron-dlq",
+      "name": "Cada 10 min revisar DLQ y salud",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 10 }]
+        }
+      }
+    },
+    {
+      "id": "http-dlq",
+      "name": "GET /v1/publish/dlq",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "http://validator-api:8000/v1/publish/dlq"
+      }
+    },
+    {
+      "id": "if-dlq-nonempty",
+      "name": "Elementos en DLQ > 0?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            { "value1": "={{ $json.count }}", "operation": "larger", "value2": 0 }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada 10 min revisar DLQ y salud": {
+      "main": [[{ "node": "GET /v1/publish/dlq", "type": "main", "index": 0 }]]
+    },
+    "GET /v1/publish/dlq": {
+      "main": [[{ "node": "Elementos en DLQ > 0?", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "phase": 4, "credentials_included": false }
+}

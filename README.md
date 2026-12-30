@@ -1,64 +1,74 @@
 # AI & Medical Newsroom 24/7
 
-Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual y distribuir noticias de IA, medicina, IA aplicada a la salud e investigación biomédica.
+Redacción digital autónoma 24/7 para investigar, verificar con rigor científico, producir contenido audiovisual con **voz humana propia**, distribuir en 6 redes sociales y analizar resultados en IA, medicina, IA aplicada a la salud e investigación biomédica.
 
-> **Estado actual:** **Fases 0, 1 y 2 en GitHub (`main`)** y **Fase 3 completada y verificada en local** (motor de producción multiplataforma `POST /v1/content/bundle` para las 6 redes con grounding automático, servicio `media-worker` con normalización `-14 LUFS` para **voz humana propia**, subtítulos `.srt`/`.vtt`, carruseles SVG 1080×1350 con cintillos automáticos `PREPRINT`/`ESTUDIO PRECLÍNICO`, blueprint Remotion `NewsroomShort.tsx`, workflow n8n `06` y CI ampliado).
-> No se han creado recursos cloud de pago, no se han conectado cuentas sociales reales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)**.
+> **Estado actual:** **Fases 0 a 5 completadas y verificadas en código y pruebas locales.**
+> No se han creado recursos cloud de pago, no se han conectado cuentas sociales reales y `global_auto_publish_kill_switch` arranca **activo (`TRUE`)** por seguridad (*fail-closed*).
 
 ## Estructura del repositorio
 
 ```text
 .
 ├── config/
-│   └── sources.yaml                # Catálogo de fuentes primarias API/RSS y señales de tendencia
+│   ├── sources.yaml                     # 19 fuentes primarias API/RSS (incl. AEMPS, EMA, OMS, FDA, PubMed, arXiv, labs IA)
+│   └── voice_policy.yaml                # Política voz humana propia (tts_enabled: false, -14 LUFS, faster-whisper)
+├── docs/
+│   ├── app_review_checklists.md         # Checklists de autorización 2026 (Meta, TikTok, YouTube, LinkedIn 202611, X)
+│   └── cloud_deployment_runbook.md      # Guía paso a paso Hetzner UE + Cloudflare R2 + Shadow-to-Live + DR
 ├── infra/
-│   ├── caddy/Caddyfile.example     # Proxy reverso TLS + cabeceras de seguridad
+│   ├── caddy/Caddyfile.example          # Reverse proxy TLS (n8n + panel editorial)
 │   ├── postgres/init/
-│   │   ├── 001_schema.sql          # Esquema con reglas duras de rigor, auditoría append-only y Kill Switch
-│   │   └── 002_roles.sql           # Rol read-only para Performance Analyst
+│   │   ├── 001_schema.sql               # Esquema PG16 + pgvector, constraints duros de rigor y auditoría append-only
+│   │   ├── 002_roles.sql                # Rol read-only (newsroom_analyst_ro) para Performance Analyst
+│   │   └── 003_ingestion_state.sql      # Polling incremental (ETag/Last-Modified) y raw_candidates
 │   └── scripts/
-│       ├── backup_pg.sh            # pg_dump cifrado opcional con age + retención
-│       ├── restore_pg.sh           # Restauración verificada en BD destino
-│       └── kill_switch.sh          # Control atómico PG + Redis (on/off/status)
-├── n8n/workflows/                  # Exportaciones JSON versionadas (sin credenciales)
-├── prompts/                        # Instrucciones v1.0 de los 11 roles lógicos
-├── services/validator-api/         # Gatekeeper científico, anti-alucinación, anti-plagio y KillSwitchGuard
-├── docker-compose.yml              # Perfil MVP 1-nodo (n8n Queue Mode + PG16 + Redis + validator-api + Uptime Kuma)
-├── docker-compose.prod.yml         # Override Producción 2-nodos con límites de CPU/RAM
-├── .env.example                    # Plantilla de variables sin secretos
-└── .sops.yaml.example              # Plantilla SOPS + age
+│       ├── backup_pg.sh                 # pg_dump cifrado opcional con age + retención 30 días
+│       ├── restore_pg.sh                # Restauración verificada en BD de prueba DR
+│       └── kill_switch.sh               # Control atómico PG + Redis (on/off/status)
+├── n8n/workflows/                       # 9 workflows JSON exportados sin credenciales (01..08 + 99 DLQ/alertas)
+├── prompts/                             # System prompts v1.0 de los 11 agentes lógicos
+├── services/
+│   ├── validator-api/                   # Core API v0.4.0: ingesta, verificadores DOI/PMID/SSRF, gatekeeper, grounding,
+│   │                                    # content bundle, Shadow Mode publishers (6 redes), LLM router y analítica
+│   ├── editorial-panel/                 # Panel Editorial (3 estados, Kill Switch <dialog>, toggles Tech/Med, audio humano)
+│   └── media-worker/                    # Normalización voz humana -14 LUFS, SRT/VTT, carrusel SVG 4:5, FFmpeg y Remotion
+├── docker-compose.yml                   # Perfil MVP 1-nodo (n8n Queue Mode + PG16 + Redis + Panel + Media + Uptime Kuma)
+├── docker-compose.prod.yml              # Override Producción 2-nodos con límites de CPU/RAM
+├── .env.example                         # Plantilla de variables sin secretos
+└── .sops.yaml.example                   # Plantilla de cifrado SOPS + age
 ```
 
-## Principios de seguridad y rigor integrados desde Fase 0
+## Garantías de rigor, seguridad y cumplimiento implementadas
 
-- **Doble índice desacoplado:** `viral_potential_score` y `scientific_reliability_score` son columnas y campos separados. Ninguna viralidad compensa evidencia insuficiente (`CHECK` en SQL + `gatekeeper.py`).
-- **Bloqueo duro:** fuentes inaccesibles, artículos retractados, DOI/PMID no verificados, afirmaciones contradichas o fiabilidad `< 50` quedan bloqueados (`DISCARDED`).
-- **Aprobación humana obligatoria:** todo contenido médico/biomédico/IA-salud con riesgo `MEDIUM` o `HIGH` exige `approved_by` humano (reforzado por constraint en PostgreSQL).
-- **Kill Switch en tres capas:** `global_auto_publish_kill_switch = TRUE` por defecto en SQL, política en Redis y `KillSwitchGuard` *fail-closed* antes de publicar.
-- **Anti-alucinación y anti-plagio:** `/v1/grounding/check` valida cifras (`%`, `n=`, `p=`, dosis) frente a `evidence_spans` y detecta solapamientos literales largos.
-- **Cumplimiento EU AI Act Art. 50:** trazabilidad de media sintética y etiqueta de divulgación en `media_assets` y `publications`.
-- **Rol de Claude Code:** entorno de ingeniería/mantenimiento sobre este repositorio; no es motor permanente de ejecución 24/7.
+- **Índices estrictamente desacoplados:** `viral_potential_score` y `scientific_reliability_score` son independientes. Ninguna noticia viral con fiabilidad `< 50`, fuente inaccesible, DOI/PMID no verificado, afirmación contradicha o retracción puede aprobarse ni publicarse (reforzado en SQL y `gatekeeper.py`).
+- **Aprobación humana obligatoria:** todo contenido médico, biomédico o de IA aplicada a la salud de riesgo `MEDIUM` o `HIGH` exige `approved_by` humano.
+- **Kill Switch en 3 capas (*fail-closed*):** Panel Editorial (`<dialog>`), webhook móvil de Telegram (`/kill`, `/status`, `/resume`) y CLI (`infra/scripts/kill_switch.sh`), bloqueando cualquier publicación ante caída de Redis o PostgreSQL.
+- **Voz humana propia y EU AI Act Art. 50:** `tts_enabled: false`; tu grabación de voz humana se sube validada por extensión/tamaño/SHA-256 (`eu_ai_act_synthetic_voice: false`) y el aviso de transparencia de IA se aplica solo cuando existan gráficos/imágenes sintéticas.
+- **Shadow Mode, Idempotencia y DLQ:** el motor de publicación valida reglas de las 6 redes (incl. X `$0,015` vs `$0,20` con enlace, auditoría TikTok `SELF_ONLY`/borradores, LinkedIn `>= 202611`, cuotas YouTube/Instagram), evita dobles publicaciones mediante `idempotency_key` y separa errores transitorios (`429`/`5xx`) de permanentes (`401`/`403` → DLQ).
+- **Analítica con guardrails:** almacena `NULL` (nunca `0` ficticio) cuando una API oficial no expone una métrica y bloquea cualquier modificación de políticas o umbrales científicos desde `Performance Analyst`.
+- **Presupuesto LLM acotado:** `llm_router.py` enruta en 3 niveles (Tier 1/2/3), alerta al 80 %, detiene al 100 % y realiza *failover* automático entre proveedores.
+- **Rol de Claude Code:** herramienta de desarrollo y mantenimiento sobre este repositorio, no motor permanente de ejecución 24/7.
 
-## Verificación local (sin recursos de pago)
+## Verificación local completa (0 costes)
 
 ```bash
-# 1. Validar configuración de Docker Compose
-docker compose -f docker-compose.yml config -q
-docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
-
-# 2. Validar sintaxis de scripts operativos
-bash -n infra/scripts/backup_pg.sh infra/scripts/restore_pg.sh infra/scripts/kill_switch.sh
-
-# 3. Tests y linter de validator-api
-python3 -m venv services/validator-api/.venv
-services/validator-api/.venv/bin/pip install -e "services/validator-api[dev]"
+# 1. Validator API (Fases 0-5: rigor, ingesta, panel, content bundle, publishers, analytics, LLM router)
 services/validator-api/.venv/bin/ruff check services/validator-api/app services/validator-api/tests
 services/validator-api/.venv/bin/pytest -v services/validator-api
+
+# 2. Media Worker (audio -14 LUFS, SRT/VTT, carrusel SVG 4:5, storyboard)
+services/media-worker/.venv/bin/ruff check services/media-worker/app services/media-worker/tests
+services/media-worker/.venv/bin/pytest -v services/media-worker
+
+# 3. Frontend JS, Docker Compose, scripts y workflows n8n
+node --check services/editorial-panel/public/app.js
+docker compose -f docker-compose.yml --profile media config -q
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile media config -q
+bash -n infra/scripts/backup_pg.sh infra/scripts/restore_pg.sh infra/scripts/kill_switch.sh
+jq empty n8n/workflows/*.json
 ```
 
-## Decisiones pendientes antes de subir a GitHub remoto o iniciar Fase 1 en cloud
+## Cómo pasar a producción 24/7
 
-1. Confirmar si mantener este repositorio público o pasarlo a **privado** antes de hacer `git push`.
-2. Confirmar figura legal (particular / autónomo / sociedad) para LinkedIn Company API, verificación Meta e IVA.
-3. Confirmar perfil objetivo (MVP Piloto 1 nodo vs. Producción 2 nodos).
-4. Confirmar prioridad de redes sociales, idioma principal y voz TTS.
+1. Revisar y tramitar las autorizaciones sociales en [docs/app_review_checklists.md](docs/app_review_checklists.md).
+2. Seguir [docs/cloud_deployment_runbook.md](docs/cloud_deployment_runbook.md) en tu VPS UE (Hetzner `CX33`) + Cloudflare R2 + Cloudflare Access MFA.
